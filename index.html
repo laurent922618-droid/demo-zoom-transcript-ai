@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZoomAI Extract — Automated Transcript Processor</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  .header { background: linear-gradient(135deg, #1a56db 0%, #0e9f6e 100%); padding: 24px 40px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-size: 1.6rem; font-weight: 800; color: #fff; letter-spacing: -1px; }
+  .logo span { color: #a3e635; }
+  .badge { background: rgba(255,255,255,0.2); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+  .hero { text-align: center; padding: 40px 0 32px; }
+  .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 12px; background: linear-gradient(to right, #60a5fa, #34d399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { color: #94a3b8; font-size: 1.05rem; max-width: 560px; margin: 0 auto 28px; line-height: 1.6; }
+  .upload-zone { background: #1e2533; border: 2px dashed #334155; border-radius: 16px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; margin-bottom: 32px; }
+  .upload-zone:hover { border-color: #1a56db; background: #1a2240; }
+  .upload-icon { font-size: 3rem; margin-bottom: 16px; }
+  .upload-zone h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; color: #e2e8f0; }
+  .upload-zone p { color: #64748b; font-size: 0.9rem; }
+  .btn { background: linear-gradient(135deg, #1a56db, #0e9f6e); color: #fff; border: none; padding: 12px 28px; border-radius: 10px; font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+  .btn:hover { opacity: 0.85; }
+  .btn-sm { padding: 8px 18px; font-size: 0.85rem; }
+  .btn-outline { background: transparent; border: 1.5px solid #334155; color: #94a3b8; }
+  .btn-outline:hover { border-color: #60a5fa; color: #60a5fa; background: transparent; }
+  .demo-section { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+  .card { background: #1e2533; border-radius: 16px; padding: 24px; border: 1px solid #1e2d3d; }
+  .card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 16px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; font-size: 0.8rem; }
+  .transcript-box { background: #0f1117; border-radius: 10px; padding: 16px; font-size: 0.85rem; color: #94a3b8; line-height: 1.8; max-height: 260px; overflow-y: auto; border: 1px solid #1e2d3d; }
+  .transcript-box .speaker { color: #60a5fa; font-weight: 700; }
+  .transcript-box .time { color: #475569; font-size: 0.75rem; }
+  .extracted-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px; background: #0f1117; border-radius: 10px; margin-bottom: 10px; border-left: 3px solid #1a56db; }
+  .extracted-item.action { border-left-color: #f59e0b; }
+  .extracted-item.decision { border-left-color: #0e9f6e; }
+  .extracted-item.followup { border-left-color: #a78bfa; }
+  .ei-icon { font-size: 1.2rem; margin-top: 2px; }
+  .ei-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .ei-text { font-size: 0.88rem; color: #e2e8f0; line-height: 1.4; }
+  .ei-meta { font-size: 0.75rem; color: #475569; margin-top: 4px; }
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: #1e2533; border-radius: 12px; padding: 20px; text-align: center; border: 1px solid #1e2d3d; }
+  .stat-value { font-size: 2rem; font-weight: 800; background: linear-gradient(to right, #60a5fa, #34d399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .stat-label { font-size: 0.78rem; color: #64748b; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .processing-bar { background: #1e2533; border-radius: 12px; padding: 20px; margin-bottom: 24px; border: 1px solid #1e2d3d; }
+  .pb-header { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.9rem; }
+  .pb-label { color: #94a3b8; font-weight: 600; }
+  .pb-status { color: #34d399; font-weight: 700; font-size: 0.8rem; }
+  .bar-track { background: #0f1117; border-radius: 100px; height: 8px; overflow: hidden; }
+  .bar-fill { background: linear-gradient(to right, #1a56db, #34d399); height: 100%; border-radius: 100px; animation: fill 2.5s ease forwards; }
+  @keyframes fill { from { width: 0; } to { width: 87%; } }
+  .step-list { display: flex; gap: 0; margin-top: 16px; }
+  .step { flex: 1; text-align: center; position: relative; }
+  .step:not(:last-child)::after { content: ''; position: absolute; top: 14px; right: -50%; width: 100%; height: 2px; background: #1e2d3d; z-index: 0; }
+  .step.done:not(:last-child)::after { background: #1a56db; }
+  .step-dot { width: 28px; height: 28px; border-radius: 50%; background: #0f1117; border: 2px solid #334155; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; font-size: 0.75rem; color: #64748b; position: relative; z-index: 1; }
+  .step.done .step-dot { background: #1a56db; border-color: #1a56db; color: #fff; }
+  .step.active .step-dot { background: #f59e0b; border-color: #f59e0b; color: #fff; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+  .step-label { font-size: 0.7rem; color: #64748b; }
+  .step.done .step-label { color: #60a5fa; }
+  .step.active .step-label { color: #f59e0b; }
+  .export-row { display: flex; gap: 12px; margin-top: 16px; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 100px; font-size: 0.72rem; font-weight: 700; margin: 2px; }
+  .tag-blue { background: rgba(26,86,219,0.2); color: #60a5fa; }
+  .tag-green { background: rgba(14,159,110,0.2); color: #34d399; }
+  .tag-amber { background: rgba(245,158,11,0.2); color: #f59e0b; }
+  .footer { text-align: center; padding: 28px; color: #334155; font-size: 0.82rem; border-top: 1px solid #1e2d3d; margin-top: 32px; }
+  .footer a { color: #475569; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)} }
+  .card, .stat-card, .processing-bar { animation: fadeIn 0.5s ease both; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">Zoom<span>AI</span> Extract</div>
+  <div class="badge">&#9679; LIVE DEMO — by Laurent M.</div>
+</div>
+
+<div class="container">
+  <div class="hero">
+    <h1>AI-Powered Zoom Transcript Processor</h1>
+    <p>Automatically extract action items, decisions & key insights from your Zoom recordings and AI summaries in seconds.</p>
+    <button class="btn" onclick="simulateProcess()">&#9654; Run Demo Analysis</button>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-value" id="s1">24</div><div class="stat-label">Meetings Processed</div></div>
+    <div class="stat-card"><div class="stat-value" id="s2">147</div><div class="stat-label">Action Items Found</div></div>
+    <div class="stat-card"><div class="stat-value" id="s3">98%</div><div class="stat-label">Accuracy Rate</div></div>
+    <div class="stat-card"><div class="stat-value" id="s4">2.3s</div><div class="stat-label">Avg Process Time</div></div>
+  </div>
+
+  <div class="upload-zone" onclick="simulateProcess()">
+    <div class="upload-icon">&#128229;</div>
+    <h3>Drop your Zoom transcript or paste Zoom AI Summary</h3>
+    <p>Supports .vtt, .txt, .docx — or paste directly from Zoom AI Summary</p>
+  </div>
+
+  <div class="processing-bar">
+    <div class="pb-header">
+      <span class="pb-label">&#129302; AI Processing Pipeline</span>
+      <span class="pb-status" id="pb-status">&#9989; Analysis Complete</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="bar-fill"></div></div>
+    <div class="step-list">
+      <div class="step done"><div class="step-dot">&#10003;</div><div class="step-label">Ingest</div></div>
+      <div class="step done"><div class="step-dot">&#10003;</div><div class="step-label">Tokenize</div></div>
+      <div class="step done"><div class="step-dot">&#10003;</div><div class="step-label">GPT Extract</div></div>
+      <div class="step done"><div class="step-dot">&#10003;</div><div class="step-label">Classify</div></div>
+      <div class="step active"><div class="step-dot">&#8635;</div><div class="step-label">Export</div></div>
+    </div>
+  </div>
+
+  <div class="demo-section">
+    <div class="card">
+      <h3>&#127908; Input — Zoom Transcript</h3>
+      <div class="transcript-box" id="transcript">
+        <span class="time">00:02:14</span> <span class="speaker">Sarah (PM):</span> Alright let's kick off the Q3 planning. First topic: the dashboard revamp deadline.<br><br>
+        <span class="time">00:02:45</span> <span class="speaker">Marcus (Dev):</span> I can have the core components ready by July 15th, but we need the designs finalized first.<br><br>
+        <span class="time">00:03:12</span> <span class="speaker">Sarah (PM):</span> Okay, we've decided the deadline is July 20th. Design will send final files by July 10th — James please confirm.<br><br>
+        <span class="time">00:03:40</span> <span class="speaker">James (Design):</span> Confirmed. I'll have designs done by July 10th and share with the team via Figma.<br><br>
+        <span class="time">00:04:22</span> <span class="speaker">Sarah (PM):</span> Great. Marcus, can you also schedule a code review with Priya before the 15th?<br><br>
+        <span class="time">00:04:55</span> <span class="speaker">Priya (QA):</span> Works for me. I'll also run the regression test suite post-launch. Sarah, I'll need you to update the test plan doc.<br><br>
+        <span class="time">00:05:30</span> <span class="speaker">Sarah (PM):</span> Done. I'll update the test plan by July 8th. We also agreed to integrate Mixpanel analytics in this sprint.<br><br>
+        <span class="time">00:06:10</span> <span class="speaker">Marcus (Dev):</span> Noted. One last thing — we should follow up with the backend team about the API rate limits.<br><br>
+        <span class="time">00:06:45</span> <span class="speaker">Sarah (PM):</span> Good call. I'll create a Jira ticket for that. Okay, let's wrap up. Next sync is Friday 3pm.
+      </div>
+    </div>
+    <div class="card">
+      <h3>&#129302; Output — AI Extracted Data</h3>
+      <div id="extracted-output">
+        <div class="extracted-item action">
+          <div class="ei-icon">&#9889;</div>
+          <div>
+            <div class="ei-label">Action Item</div>
+            <div class="ei-text">James → Send final designs via Figma</div>
+            <div class="ei-meta">Due: July 10 &nbsp;|&nbsp; Assignee: James (Design)</div>
+          </div>
+        </div>
+        <div class="extracted-item action">
+          <div class="ei-icon">&#9889;</div>
+          <div>
+            <div class="ei-label">Action Item</div>
+            <div class="ei-text">Marcus → Schedule code review with Priya before July 15</div>
+            <div class="ei-meta">Due: July 15 &nbsp;|&nbsp; Assignee: Marcus (Dev)</div>
+          </div>
+        </div>
+        <div class="extracted-item action">
+          <div class="ei-icon">&#9889;</div>
+          <div>
+            <div class="ei-label">Action Item</div>
+            <div class="ei-text">Sarah → Update test plan doc</div>
+            <div class="ei-meta">Due: July 8 &nbsp;|&nbsp; Assignee: Sarah (PM)</div>
+          </div>
+        </div>
+        <div class="extracted-item decision">
+          <div class="ei-icon">&#9989;</div>
+          <div>
+            <div class="ei-label">Decision</div>
+            <div class="ei-text">Dashboard revamp deadline set to July 20th</div>
+            <div class="ei-meta">Decided by: Sarah (PM)</div>
+          </div>
+        </div>
+        <div class="extracted-item decision">
+          <div class="ei-icon">&#9989;</div>
+          <div>
+            <div class="ei-label">Decision</div>
+            <div class="ei-text">Integrate Mixpanel analytics in current sprint</div>
+            <div class="ei-meta">Decided by: Team</div>
+          </div>
+        </div>
+        <div class="extracted-item followup">
+          <div class="ei-icon">&#128279;</div>
+          <div>
+            <div class="ei-label">Follow-up</div>
+            <div class="ei-text">Sarah → Create Jira ticket for API rate limits</div>
+            <div class="ei-meta">Next sync: Friday 3pm</div>
+          </div>
+        </div>
+      </div>
+      <div class="export-row">
+        <button class="btn btn-sm" onclick="alert('Export to CSV — ready in production!')">&#128196; CSV</button>
+        <button class="btn btn-sm btn-outline" onclick="alert('Export to Notion — ready in production!')">&#128196; Notion</button>
+        <button class="btn btn-sm btn-outline" onclick="alert('Send to Slack — ready in production!')">&#128172; Slack</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;">
+    <h3>&#128101; Speaker Breakdown &amp; Topics</h3>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:8px;">
+      <div style="text-align:center;padding:16px;background:#0f1117;border-radius:10px;">
+        <div style="font-size:1.5rem;font-weight:800;color:#60a5fa;">42%</div>
+        <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">Sarah (PM)</div>
+        <div style="background:#1e2d3d;border-radius:100px;height:4px;margin-top:8px;overflow:hidden;"><div style="background:#60a5fa;width:42%;height:100%;border-radius:100px;"></div></div>
+      </div>
+      <div style="text-align:center;padding:16px;background:#0f1117;border-radius:10px;">
+        <div style="font-size:1.5rem;font-weight:800;color:#34d399;">28%</div>
+        <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">Marcus (Dev)</div>
+        <div style="background:#1e2d3d;border-radius:100px;height:4px;margin-top:8px;overflow:hidden;"><div style="background:#34d399;width:28%;height:100%;border-radius:100px;"></div></div>
+      </div>
+      <div style="text-align:center;padding:16px;background:#0f1117;border-radius:10px;">
+        <div style="font-size:1.5rem;font-weight:800;color:#f59e0b;">18%</div>
+        <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">Priya (QA)</div>
+        <div style="background:#1e2d3d;border-radius:100px;height:4px;margin-top:8px;overflow:hidden;"><div style="background:#f59e0b;width:18%;height:100%;border-radius:100px;"></div></div>
+      </div>
+      <div style="text-align:center;padding:16px;background:#0f1117;border-radius:10px;">
+        <div style="font-size:1.5rem;font-weight:800;color:#a78bfa;">12%</div>
+        <div style="font-size:0.8rem;color:#64748b;margin-top:4px;">James (Design)</div>
+        <div style="background:#1e2d3d;border-radius:100px;height:4px;margin-top:8px;overflow:hidden;"><div style="background:#a78bfa;width:12%;height:100%;border-radius:100px;"></div></div>
+      </div>
+    </div>
+    <div style="margin-top:16px;">
+      <span class="tag tag-blue">&#128203; Planning</span>
+      <span class="tag tag-green">&#128200; Q3 Strategy</span>
+      <span class="tag tag-amber">&#128736; Development</span>
+      <span class="tag tag-blue">&#127912; Design Review</span>
+      <span class="tag tag-green">&#128202; Analytics</span>
+      <span class="tag tag-amber">&#128295; API Integration</span>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  Built by <strong>Laurent M.</strong> &mdash; Proof of Concept for Automated Zoom Transcript AI Extraction &mdash; <a href="#">View full implementation plan</a>
+</div>
+
+<script>
+function simulateProcess() {
+  const statEls = [document.getElementById('s1'), document.getElementById('s2'), document.getElementById('s3'), document.getElementById('s4')];
+  const targets = [24, 147, 98, 2.3];
+  const status = document.getElementById('pb-status');
+  status.textContent = '&#9881; Processing...';
+  status.style.color = '#f59e0b';
+  let counter = 0;
+  const interval = setInterval(() => {
+    counter++;
+    statEls[0].textContent = Math.floor(Math.random() * 5 + 20);
+    statEls[1].textContent = Math.floor(Math.random() * 20 + 140);
+    if (counter > 15) {
+      clearInterval(interval);
+      statEls[0].textContent = '24'; statEls[1].textContent = '147'; statEls[2].textContent = '98%'; statEls[3].textContent = '2.3s';
+      status.textContent = '&#9989; Analysis Complete';
+      status.style.color = '#34d399';
+    }
+  }, 100);
+}
+</script>
+</body>
+  </html>
